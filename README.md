@@ -12,7 +12,7 @@ An interactive 3D map of Boston's bike network, year by year. The taller a lane 
 - **Painted**: plain, buffered and contraflow lanes
 - **Off-street paths** (dashed) and **shared streets** for context
 
-Drag, pinch and tilt the map, play or scrub the years, filter by category, and select a street for its history. The web address keeps up with the year, view and selected street, so any view can be shared as a link. It works on phones and has light and dark modes.
+Drag, pinch and tilt the map, play or scrub the years, filter by category, choose a neighborhood for its own miles and chart, and select a street for its history. The web address keeps up with the year, view, neighborhood and selected street, so any view can be shared as a link. It works on phones and has light and dark modes.
 
 ## Run it locally
 
@@ -31,7 +31,7 @@ The live site is on Netlify, which redeploys when `main` changes. It needs no bu
 | Path | What it is |
 |---|---|
 | `index.html`, `app.js` | The page. Uses three.js r128 from cdnjs and the Overpass font from Google Fonts. |
-| `data/` | What the page loads: network history, streets, buildings, land and water, and a simplified map of the surrounding towns |
+| `data/` | What the page loads: network history, streets, buildings, land and water, each lane's miles by neighborhood, and a simplified map of the surrounding towns |
 | `scripts/` | Rebuilds `data/` from the source layers |
 
 ## Refresh the data
@@ -41,6 +41,7 @@ Needs Node 20 or later. Run in a separate working folder; downloads are cached i
     node path/to/repo/scripts/fetch.mjs
     node path/to/repo/scripts/build.mjs
     node path/to/repo/scripts/pack.mjs path/to/repo/data
+    node path/to/repo/scripts/hoods.mjs path/to/repo/data
     node path/to/repo/scripts/around.mjs path/to/repo/data
 
 `build.mjs` cuts the 2026 network into 20 m pieces, matches each piece to the older snapshots by position, bearing and name, and chains the install years into a history. It prints miles by year next to each snapshot's own totals.
@@ -59,6 +60,7 @@ Rows in `events` (`data/network.json`) are `[year, class, flag]`:
 - Most off-street paths have no date and appear in every year.
 - Miles are measured along map lines, so a divided road drawn as two lines counts twice.
 - Only Boston's network is mapped. Neighboring towns are there for orientation, without their bike lanes.
+- Lanes are split at the Boston Planning Department's neighborhood boundaries. A street along a boundary counts on one side only.
 - For information only, not for route planning.
 
 ## Sources

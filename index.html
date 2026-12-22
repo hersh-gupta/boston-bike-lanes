@@ -56,6 +56,7 @@ canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
 #play{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center}
 #play svg{width:22px;height:22px;fill:currentColor}
 #year{font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;padding-top:4px}
+#scope{display:block;max-width:112px;min-height:26px;margin:0 -4px;padding:2px 4px;border:0;border-radius:6px;background:none;text-align:left;font-size:14px;line-height:1.1;font-weight:600;color:var(--ink)}#scope b{font-weight:600;color:var(--mute)}
 #note{flex:1;margin:0;font-size:14px;line-height:1.3;height:5.2em;display:grid;align-content:center;color:var(--mute)}
 #note button{justify-self:start;text-align:left;border:0;background:none;padding:0;text-decoration:underline;color:var(--ink);font-weight:600;font-size:14px}
 #time{position:relative;margin-top:6px;height:72px;--w:16px}
@@ -75,11 +76,11 @@ canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
 #key button[aria-pressed=false]{color:var(--mute);border-style:dashed;text-decoration:line-through}#key button[aria-pressed=false] i{opacity:.3}
 dialog{width:min(680px,calc(100% - 24px));max-height:88%;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px 20px;overflow:auto}
 dialog::backdrop{background:#0009}dialog h2{font-size:26px;line-height:1.1;margin:0 40px 12px 0}dialog h3{font-size:18px;margin:20px 0 4px}dialog p{margin:0 0 10px;max-width:66ch}
-dialog a{color:inherit}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:400}th{font-weight:600}th:first-child,td:first-child{text-align:left}
+dialog a{color:inherit}@media(max-width:480px){dialog{padding-left:14px!important;padding-right:14px!important}#htab th{font-size:11.5px}#htab td{font-size:13px}#htab button{font-size:13px}#htab th,#htab td{padding:6px 1px}#htab th+th{padding-left:6px}}#htab button{border:0;background:none;padding:4px 0;text-align:left;text-decoration:underline}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:400}th{font-weight:600}th:first-child,td:first-child{text-align:left}
 @media(max-height:700px) and (max-width:899px){#time{height:56px}#key button{height:44px}#panel{padding-top:6px}}
 @media(min-width:900px){body{grid-template:auto minmax(0,1fr)/400px minmax(0,1fr)}
 header{position:relative;padding:24px 16px 22px 24px}#repo,#mode{position:absolute;top:6px;right:6px}#repo{right:48px}h1{font-size:32px}header p{display:block;grid-column:1/-1}#stage{grid-column:2;grid-row:1/3}
-#panel{border:0;border-right:1px solid var(--line);padding:22px 24px;overflow:auto}#now{flex-wrap:wrap}#year{font-size:56px}#note{flex:none;width:100%;font-size:16px}#note button{font-size:16px}
+#panel{border:0;border-right:1px solid var(--line);padding:22px 24px;overflow:auto}#now{flex-wrap:wrap}#year{font-size:56px}#scope{max-width:300px;font-size:18px}#note{flex:none;width:100%;font-size:16px;align-content:start}#note button{font-size:16px}
 #time{height:130px}#slide::-webkit-slider-thumb{height:130px}#slide::-moz-range-thumb{height:130px}#key{margin-top:18px}#key button{height:56px}}
 </style></head><body>
 <header><h1>Boston bike lanes, 2007–2026</h1><a id="repo" href="https://github.com/hersh-gupta/boston-bike-lanes" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><button id="mode"></button>
@@ -93,14 +94,14 @@ header{position:relative;padding:24px 16px 22px 24px}#repo,#mode{position:absolu
 <div id="wait" role="status">Loading the map…</div>
 </main>
 <section id="panel" aria-label="Timeline">
-<div id="now"><button id="play" aria-label="Play from 2007"></button><div id="year">2026</div><p id="note"></p></div>
+<div id="now"><button id="play" aria-label="Play from 2007"></button><div id="when"><div id="year">2026</div><button id="scope" hidden><span></span> <b aria-hidden="true">×</b></button></div><p id="note"></p></div>
 <div id="time"><div id="bars"></div><div id="ticks"></div><input id="slide" type="range" min="2007" max="2026" value="2026" step="1" aria-label="Year"></div>
 <div id="key"></div>
 </section>
 <dialog id="about" aria-labelledby="ah"><button class="x" aria-label="Close">×</button>
 <h2 id="ah">About this map</h2>
 <p>Each year shows the network at the end of that year, rebuilt from seven snapshots of the City of Boston's own bike network data, dated about 2016 to December 2026.</p>
-<p>The share button makes a link to exactly what you see: the year, the view, the selected street and any categories you’ve switched off.</p>
+<p>The share button makes a link to exactly what you see: the year, the view, the neighborhood, the selected street and any categories you’ve switched off.</p>
 <h3>What the categories mean</h3>
 <p><b>Protected</b> means a curb, a row of parked cars or a raised lane separates bikes from traffic. <b>Flexposts</b> are lanes where plastic posts are the only separation. <b>One direction</b> means only one direction of travel is separated, by any of those. <b>Painted</b> covers plain, buffered and contraflow lanes, and lanes that share the curb with peak-hour buses.</p>
 <p><b>Off-street paths</b>, dashed in purple, are shared with people walking. <b>Shared streets</b> have markings, a bus and bike lane or traffic calming, but no bike lane.</p>
@@ -110,9 +111,10 @@ header{position:relative;padding:24px 16px 22px 24px}#repo,#mode{position:absolu
 <p>The city's latest data lists about <span id="lostmi">6</span> miles of formerly separated lane as paint only, nearly all because the flexposts are missing. It doesn't say when they went. The map shows the change in 2025, when <a href="https://mass.streetsblog.org/2025/03/05/boston-is-removing-protective-barriers-from-new-bikeways">removals were reported</a> on several streets, so treat that year as approximate.</p>
 <h3>Where to be careful</h3>
 <p>The 2026 layer is a draft. The city dates a lane by its latest change, so older snapshots were used to recover what was there before. Upgrades made before about 2016 can still be missing their earlier stage. Most off-street paths have no date and appear from the start. The type of barrier is recorded only for 2026, so earlier years assume a lane had the same barrier then. Some lanes with a curb today may have started with flexposts. About 1.6 miles of lane appear in an older snapshot but not in the latest one, and aren’t drawn. Miles are measured along the map's lines, so a divided road drawn as two lines counts twice. The height of the lanes is for emphasis; buildings over 60 feet are at true height.</p>
-<h3>Miles by year</h3><div style="overflow-x:auto"><table id="tab"><thead><tr><th>Year</th><th>Protected</th><th>Flexposts</th><th>One direction</th><th>Painted</th></tr></thead><tbody></tbody></table></div>
+<h3>Miles by neighborhood, <span id="hy">2026</span></h3><p>Choose one to see its own chart. Lanes are split where they cross a boundary. A street that runs along a boundary counts on one side only, and bridges and shoreline paths count for the nearest neighborhood.</p><div style="overflow-x:auto"><table id="htab"><thead><tr><th>Area</th><th>Protected</th><th>Flexposts</th><th>One direction</th><th>Painted</th></tr></thead><tbody></tbody></table></div>
+<h3 id="yrs">Miles by year</h3><div style="overflow-x:auto"><table id="tab"><thead><tr><th>Year</th><th>Protected</th><th>Flexposts</th><th>One direction</th><th>Painted</th></tr></thead><tbody></tbody></table></div>
 <h3>Sources</h3>
-<p>City of Boston: <a href="https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/DRAFT_Bike_Network_with_Separation_Material_2026/FeatureServer">draft 2026 network</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-2024">2024</a>, <a href="https://data.boston.gov/dataset/boston-bicycle-network-2023">2023</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-20221">2022</a>, 2021 and <a href="https://gis.boston.gov/arcgis/rest/services/CityServices/BikeNetwork/MapServer">about 2016</a>; street segments and water. Boston Planning Department: building footprints and heights. Surrounding area: MassDOT roads and town boundaries, and MassGIS ponds and rivers. For information only, not for route planning.</p>
+<p>City of Boston: <a href="https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/DRAFT_Bike_Network_with_Separation_Material_2026/FeatureServer">draft 2026 network</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-2024">2024</a>, <a href="https://data.boston.gov/dataset/boston-bicycle-network-2023">2023</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-20221">2022</a>, 2021 and <a href="https://gis.boston.gov/arcgis/rest/services/CityServices/BikeNetwork/MapServer">about 2016</a>; street segments and water. Boston Planning Department: neighborhood boundaries, building footprints and heights. Surrounding area: MassDOT roads and town boundaries, and MassGIS ponds and rivers. For information only, not for route planning.</p>
 <p>The code and data are <a href="https://github.com/hersh-gupta/boston-bike-lanes">on GitHub</a>.</p>
 </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>

@@ -7,7 +7,7 @@ const ORDER=[3,4,2,1,-1,0],LANES=[3,4,2,1];
 const TYPE={BL:'Bike lane',BFBL:'Buffered bike lane',BLSL:'Bike lane one way, shared lane the other',CFBL:'Contraflow bike lane','BL-PEAKBUS':'Bike lane beside a peak-hour bus lane',SBL:'Separated bike lane',SBLBL:'Separated lane one way, painted lane the other',SBLSL:'Separated lane one way, shared lane the other',CFSBL:'Contraflow separated bike lane',SLM:'Shared-lane markings or shared bus lane',SLMTC:'Traffic-calmed street with shared-lane markings',CFBS:'Contraflow bike street',SUP:'Shared-use path',SUPN:'Natural-surface path',SUPM:'Minor shared-use path',WALK:'Walkway linking the network',PED:'Pedestrian street'};
 const SEP=['','Separated by a curb or median','Separated by parked cars','Raised to sidewalk level','Separated only by flexposts','Painted, with its flexposts missing'];
 const NOTE={2007:'The first lanes in the city’s records.',2015:'Almost every lane is still paint.',2024:'The most flexpost lanes of any year.',2026:'Draft data.'};
-let net=[],year=Y1,on={4:1,3:1,2:1,1:1,0:1,'-1':1},focus=false,sel=null,playing=0;
+let net=[],base=[],year=Y1,on={4:1,3:1,2:1,1:1,0:1,'-1':1},focus=false,sel=null,playing=0,hoods=[],hood=null;
 const stateAt=(p,y)=>{let k=null;for(const e of p.events)if(e[0]<=y)k=e[1];return k};
 const lostAt=(p,y)=>p.lost&&y>=p.lost;
 
@@ -74,7 +74,7 @@ void main(){float h=mix(aHW.x,aHW.y,uT),w=mix(aHW.z,aHW.w,uT);vC=mix(c0,c1,uT)*a
   ribbon.renderOrder=5;ribbon.frustumCulled=false;ribbon.onBeforeRender=r=>r.clearDepth();scene.add(ribbon);
   for(const p of net)p.s=[0,0,0,0,0]}
 let morph=null;
-const target=p=>{const k=stateAt(p,year);if(k===null||!on[k])return[0,0,...(p.s||[]).slice(2)];const c=CLS[k];let rgb=cols[c.v];if(focus&&!lostAt(p,year))rgb=rgb.map((x,i)=>x*.14+cols['--land'][i]*.86);return[focus&&lostAt(p,year)?.45:c.h,focus&&lostAt(p,year)?1.5:c.w,...rgb]};
+const target=p=>{const k=stateAt(p,year);if(k===null||!on[k])return[0,0,...(p.s||[]).slice(2)];const c=CLS[k];let rgb=cols[c.v];if(hood&&!(hood.miles[p.i]>=Math.min(40,p.m*.1)))rgb=rgb.map((x,i)=>x*.3+cols['--out'][i]*.7);if(focus&&!lostAt(p,year))rgb=rgb.map((x,i)=>x*.14+cols['--land'][i]*.86);return[focus&&lostAt(p,year)?.45:c.h,focus&&lostAt(p,year)?1.5:c.w,...rgb]};
 function restyle(ms=650){if(!ribbon)return;const t=morph?U.uT.value:1;
   for(const p of net){const a=p.s,b=p.e||p.s,f=a.map((x,i)=>x+(b[i]-x)*t),e=target(p),dash=stateAt(p,year)===-1?1:0;if(f[1]<.02)for(let i=2;i<5;i++)f[i]=e[i];p.s=f;p.e=e;
     for(let v=p.v0;v<p.v1;v++){aHW.setXYZW(v,f[0],e[0],f[1],e[1]);aD.setX(v,dash);c0.setXYZ(v,f[2],f[3],f[4]);c1.setXYZ(v,e[2],e[3],e[4])}}
@@ -171,25 +171,39 @@ $('north').onclick=()=>flyTo({az:0},500);$('tilt').onclick=()=>flyTo({pol:(fly?f
 
 // ---------- timeline ----------
 const ICON={play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',stop:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'};
-let S={};
+let S={},CITY={};
 const f1=x=>x.toFixed(1);
-function stats(){for(let y=Y0;y<=Y1;y++){const o=S[y]={4:0,3:0,2:0,1:0,0:0,'-1':0,lost:0};for(const p of net){const k=stateAt(p,y);if(k!==null)o[k]+=p.m/MI;if(lostAt(p,y))o.lost+=p.m/MI}}
-  const mx=Math.max(...Object.values(S).map(o=>LANES.reduce((a,k)=>a+o[k],0)));
-  $('bars').innerHTML=Object.keys(S).map(y=>`<div data-y="${y}">${[1,2,4,3].filter(k=>S[y][k]>.05).map(k=>`<i style="height:${S[y][k]/mx*100}%;background:var(${CLS[k].v})"></i>`).join('')}</div>`).join('');
-  $('ticks').innerHTML=[2007,2010,2015,2020,2026].map(y=>`<span style="left:${(y-Y0+.5)/20*100}%">${y}</span>`).join('');
-  $('tab').tBodies[0].innerHTML=Object.keys(S).reverse().map(y=>`<tr><td>${y}</td>${LANES.map(k=>`<td>${f1(S[y][k])}</td>`).join('')}</tr>`).join('');$('lostmi').textContent=Math.round(S[Y1].lost)}
-function note(){const s=S[year],q=S[year-1],el=$('note');let t=NOTE[year]||'';
-  if(year===2025)t=`About ${Math.round(s.lost)} miles of lanes lost their flexposts. The year is approximate. `;
+// miles by year for the whole city, or for one neighborhood; h.miles[i] is how much of row i lies inside it
+function tally(h){const T={};for(let y=Y0;y<=Y1;y++){const o=T[y]={4:0,3:0,2:0,1:0,0:0,'-1':0,lost:0};net.forEach((p,i)=>{const w=(h?h.miles[i]||0:p.m)/MI;if(!w)return;const k=stateAt(p,y);if(k!==null)o[k]+=w;if(lostAt(p,y))o.lost+=w})}return T}
+function stats(){CITY=S=tally();chart();
+  $('ticks').innerHTML=[2007,2010,2015,2020,2026].map(y=>`<span style="left:${(y-Y0+.5)/20*100}%">${y}</span>`).join('');$('lostmi').textContent=Math.round(CITY[Y1].lost)}
+function chart(){const mx=Math.max(.01,...Object.values(S).map(o=>LANES.reduce((a,k)=>a+o[k],0)));
+  $('bars').innerHTML=Object.keys(S).map(y=>`<div data-y="${y}">${[1,2,4,3].filter(k=>S[y][k]/mx>.004).map(k=>`<i style="height:${S[y][k]/mx*100}%;background:var(${CLS[k].v})"></i>`).join('')}</div>`).join('');
+  $('yrs').textContent='Miles by year'+(hood?' in '+hood.name:'');$('tab').tBodies[0].innerHTML=Object.keys(S).reverse().map(y=>`<tr><td>${y}</td>${LANES.map(k=>`<td>${f1(S[y][k])}</td>`).join('')}</tr>`).join('')}
+function hoodTable(){$('hy').textContent=year;$('htab').tBodies[0].innerHTML=hoods.map(h=>[h,h.stats[year]]).sort((a,b)=>b[1][3]-a[1][3]||b[1][4]-a[1][4]||b[1][1]-a[1][1]).map(([h,o])=>`<tr><td><button data-h="${esc(h.name)}">${esc(h.name)}</button></td>${LANES.map(k=>`<td>${f1(o[k])}</td>`).join('')}</tr>`).join('')}
+// choosing a neighborhood: its own totals and chart, everything outside it dimmed
+let veil=null;
+function setHood(h,ms=450){hood=h;S=h?h.stats:CITY;chart();const b=$('scope');b.hidden=!h;if(h){b.firstChild.textContent=h.name;b.setAttribute('aria-label','Show the whole city again instead of '+h.name)}
+  if(veil){scene.remove(veil);veil.geometry.dispose();veil=null}
+  if(h&&R){const B=3e4;flatMesh([{rings:[[-B,-B,B,-B,B,B,-B,B],...h.rings.map(d=>un(d).flat())]}],mats.veil||mat('veil',{transparent:true,opacity:.62,depthWrite:false}),4.5);veil=scene.children[scene.children.length-1];mats.veil.color.setRGB(...cols['--out'])}
+  setYear(year,ms)}
+const flyHood=(h,ms=1300)=>{const f=h&&base.find(b=>b.kind==='hood'&&b.name===h.name);flyTo(h?{x:f.xy[0],y:f.xy[1],d:Math.max(2200,Math.sqrt(f.area*1e4)*1.7/Math.min(1,W/H)),pol:.9}:whole(),ms)};
+const pickGo=()=>{$('go').selectedIndex=hood?[...$('go').options].findIndex(o=>o.value===hood.name):0};
+$('scope').onclick=()=>{setHood(null);pickGo();$('go').focus({preventScroll:true})};
+$('htab').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=hoods.find(h=>h.name===b.dataset.h);$('about').close();setHood(h);pickGo();flyHood(h)};
+function note(){const s=S[year],q=S[year-1],el=$('note');let t=(hood?'':NOTE[year])||'';const gone=hood?f1(s.lost):Math.round(s.lost);
+  if(year===2025&&gone>0)t=`About ${gone} ${gone==1?'mile':'miles'} of lanes lost their flexposts. The year is approximate. `;
+  else if(hood&&!LANES.some(k=>s[k]>=.05))t='No bike lanes on its streets yet. ';
   else if(q){const a=[3,4,1].map(k=>[f1(s[k])-f1(q[k]),CLS[k].n.toLowerCase()]).filter(([x])=>Math.abs(x)>=.05).map(([x,n],i)=>(x>0?'+':'−')+f1(Math.abs(x))+(i?' ':' mi ')+n).join(', ');t=(a?a+' since '+(year-1)+'. ':'')+t+' '}
-  el.textContent=t;if(year>=2025){const b=document.createElement('button');b.textContent=focus?'Show all lanes':'Show them on the map';if(year===2026&&!focus)b.textContent='Show missing posts';b.onclick=()=>{focus=!focus;if(focus){on[1]=1;keys()}note();restyle()};el.append(b)}}
-function setYear(y,ms){year=y;if(y<2025)focus=false;$('year').textContent=y;$('slide').value=y;$('slide').setAttribute('aria-valuetext',`${y}: ${LANES.map(k=>f1(S[y][k])+' miles '+CLS[k].n.toLowerCase()).join(', ')}`);
-  for(const k of ORDER)$('mi'+k).textContent=f1(S[y][k]);for(const d of $('bars').children){d.className=(+d.dataset.y<=y?'on':'')+(+d.dataset.y===y?' at':'')}note();restyle(ms)}
+  if(!t.trim())t='No change since '+(year-1)+'.';el.textContent=t;if(year>=2025&&gone>0){const b=document.createElement('button');b.textContent=focus?'Show all lanes':'Show them on the map';if(year===2026&&!focus)b.textContent='Show missing posts';b.onclick=()=>{focus=!focus;if(focus){on[1]=1;keys()}note();restyle()};el.append(b)}}
+function setYear(y,ms){year=y;if(y<2025)focus=false;$('year').textContent=y;$('slide').value=y;$('slide').setAttribute('aria-valuetext',`${hood?hood.name+', ':''}${y}: ${LANES.map(k=>f1(S[y][k])+' miles '+CLS[k].n.toLowerCase()).join(', ')}`);
+  for(const k of ORDER)$('mi'+k).textContent=f1(S[y][k]);for(const d of $('bars').children){d.className=(+d.dataset.y<=y?'on':'')+(+d.dataset.y===y?' at':'')}note();if($('about').open)hoodTable();restyle(ms)}
 function stop(){clearInterval(playing);playing=0;$('play').innerHTML=ICON.play;$('play').ariaLabel='Play the years'}
 $('play').onclick=()=>{if(playing)return stop();if(year===Y1)setYear(Y0);$('play').innerHTML=ICON.stop;$('play').ariaLabel='Pause';playing=setInterval(()=>{if(year<Y1)setYear(year+1);if(year>=Y1)stop()},950)};
 $('slide').addEventListener('input',e=>{stop();setYear(+e.target.value,380)});
 function keys(){$('key').innerHTML=ORDER.map(k=>`<button data-k="${k}" aria-pressed="${!!on[k]}"><span><i class="k${k}"></i><b id="mi${k}">${S[year]?f1(S[year][k]):''}</b> mi</span>${CLS[k].n}</button>`).join('')}
 $('key').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;on[k]=!on[k];b.setAttribute('aria-pressed',!!on[k]);restyle(350)};
-$('help').onclick=()=>$('about').showModal();
+$('help').onclick=()=>{hoodTable();$('about').showModal()};
 $('about').onclick=e=>{if(e.target===$('about')||e.target.className==='x')$('about').close()};
 
 // ---------- links to a view: #year=2015&view=lat,lng,metres across,turn,tilt&street=name,lat,lng&hide=painted ----------
@@ -197,15 +211,17 @@ const LON0=-71.075,LAT0=42.325,KX=Math.cos(LAT0*Math.PI/180)*111320*1.00085,KY=1
 const geo=(x,y)=>(LAT0+y/KY).toFixed(5)+','+(LON0+x/KX).toFixed(5),across=()=>2*TAN*Math.min(1,W/H);
 let first=null,touched=false,saveAt=0;
 function viewLink(){const c=fly?{...cam,...fly.b}:cam,a=['year='+year,'view='+geo(c.x,c.y)+','+Math.round(c.d*across())+','+Math.round(Math.atan2(Math.sin(c.az),Math.cos(c.az))*DEG)+','+Math.round(c.pol*DEG)];
-  if(sel)a.push('street='+encodeURIComponent(sel.p.name||'').replace(/%20/g,'+')+','+geo(...sel.at));
+  if(hood)a.push('place='+slug(hood.name));if(sel)a.push('street='+encodeURIComponent(sel.p.name||'').replace(/%20/g,'+')+','+geo(...sel.at));
   const off=ORDER.filter(k=>!on[k]).map(k=>SLUG[k]);if(off.length)a.push('hide='+off.join());if(focus)a.push('show=missing-posts');return a.join('&')}
+const slug=n=>n.toLowerCase().replace(/ /g,'-');
 function saveLink(){const v=viewLink();try{history.replaceState(null,'',v===first?location.pathname+location.search:'#'+v)}catch(e){}}
 function nearest(x,y,name){let best=null,bd=60;for(const p of net){const add=p.name===name?0:30;for(let i=1;i<p.pts.length;i++){const u=p.pts[i-1],w=p.pts[i],dx=w[0]-u[0],dy=w[1]-u[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-u[0])*dx+(y-u[1])*dy)/L)):0,X=u[0]+dx*t,Y=u[1]+dy*t,d=Math.hypot(x-X,y-Y)+add;if(d<bd){bd=d;best={p,at:[X,Y]}}}}return best}
 // everything in a link is checked, so a mistyped one falls back to the usual view
 function openLink(ms){const g=new URLSearchParams(location.hash.slice(1)),nums=(t,n)=>{const a=(t||'').split(',').slice(-n).map(v=>v.trim()===''?NaN:+v);return a.length===n&&a.every(Number.isFinite)?a:null},xy=(la,lo)=>[(lo-LON0)*KX,(la-LAT0)*KY];
   const y=Number(g.get('year')),v=nums(g.get('view'),5),st=nums(g.get('street'),2),hide=(g.get('hide')||'').split(',');
   for(const k of ORDER)on[k]=!hide.includes(SLUG[k]);if(!ORDER.some(k=>on[k]))for(const k of ORDER)on[k]=true;keys();
-  stop();const yr=Number.isInteger(y)&&y>=Y0&&y<=Y1?y:Y1;focus=yr>=2025&&g.get('show')==='missing-posts';setYear(yr,ms);
+  stop();const yr=Number.isInteger(y)&&y>=Y0&&y<=Y1?y:Y1;focus=yr>=2025&&g.get('show')==='missing-posts';year=yr;setHood(hoods.find(h=>slug(h.name)===g.get('place'))||null,ms);pickGo();
+  if(hood&&!v&&R){flyHood(hood,1);if(fly){Object.assign(cam,fly.b);fly=null}}
   if(v&&R){const[x,yy]=xy(v[0],v[1]);fly=vel=null;Object.assign(cam,{x,y:yy,d:v[2]/across(),az:v[3]/DEG,pol:v[4]/DEG});clampCam()}
   if(R)card(st?nearest(...xy(st[0],st[1]),(g.get('street')||'').split(',').slice(0,-2).join()):null);dirty=true}
 for(const t of['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=true},{capture:true,passive:true});
@@ -217,7 +233,7 @@ $('share').onclick=async()=>{const own=window.top===window,url=(own?location.ori
 
 // ---------- theme, size, boot ----------
 function theme(){const pr=document.createElement('i');document.body.append(pr);for(const v of['--land','--near','--out','--water','--st','--bld','--c3','--c4','--c2','--c1','--c0','--cp']){pr.style.color=`var(${v})`;cols[v]=getComputedStyle(pr).color.match(/[\d.]+/g).slice(0,3).map(x=>x/255)}pr.remove();
-  const C=v=>new THREE.Color(...cols[v]);scene.background=C('--out');scene.fog=new THREE.Fog(C('--out'),1,1e5);edge.value.copy(C('--out'));for(const[m,v]of[['near','--near'],['nwater','--water'],['nr2','--st'],['land','--land'],['water','--water'],['st0','--st'],['st1','--st'],['bld','--bld']])if(mats[m]){mats[m].color=C(v);mats[m].needsUpdate=true}restyle(0)}
+  const C=v=>new THREE.Color(...cols[v]);scene.background=C('--out');scene.fog=new THREE.Fog(C('--out'),1,1e5);edge.value.copy(C('--out'));for(const[m,v]of[['near','--near'],['nwater','--water'],['nr2','--st'],['land','--land'],['water','--water'],['st0','--st'],['st1','--st'],['bld','--bld']])if(mats[m]){mats[m].color=C(v);mats[m].needsUpdate=true}if(mats.veil)mats.veil.color.setRGB(...cols['--out']);restyle(0)}
 const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),isDark=()=>{const c=getComputedStyle(root).colorScheme;return c==='dark'||(c!=='light'&&sys.matches)};
 // the visitor's choice lives in data-mode, so a page that embeds this one can keep setting data-theme without undoing it
 function modeLabel(){const d=isDark();$('mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');$('mode').innerHTML=d?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>'}
@@ -228,16 +244,17 @@ const ro=new ResizeObserver(()=>{W=stage.clientWidth||1;H=stage.clientHeight||1;
 async function getAll(files){let got=0;return Promise.all(files.map(async f=>{const r=await fetch(f);if(!r.ok)throw new Error(f+' '+r.status);if(!r.body)return r.json();const rd=r.body.getReader(),ch=[];for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('wait').textContent='Loading the map… '+Math.round(got/1024)+' KB'}return JSON.parse(await new Blob(ch).text())}))}
 async function boot(){
   $('play').innerHTML=ICON.play;keys();ro.observe(stage);W=stage.clientWidth;H=stage.clientHeight;
-  try{const[n,base,streets,blds,near]=await getAll(['data/network.json','data/base.json','data/streets.json','data/buildings.json','data/around.json']);
+  try{const[n,bs,streets,blds,near,hd]=await getAll(['data/network.json','data/base.json','data/streets.json','data/buildings.json','data/around.json','data/hoods.json']);base=bs;
     net=n;for(const p of net){p.pts=[];for(let i=0;i<p.xy.length;i+=2)p.pts.push([p.xy[i],p.xy[i+1]]);const l=p.events.find(e=>e[2]===2);p.lost=l&&l[0]}
+    net.forEach((p,i)=>{p.i=i});hoods=hd.hoods;hoods.forEach((h,j)=>{h.miles={};hd.shares.forEach((a,i)=>{for(let c=0;c<a.length;c+=2)if(a[c]===j)h.miles[i]=a[c+1]});h.stats=tally(h)});
     stats();
-    $('go').append(...base.filter(b=>b.kind==='hood').sort((a,b)=>a.name<b.name?-1:1).map(h=>{const o=document.createElement('option');o.textContent=h.name;o.value=h.xy+','+h.area;return o}));
-    $('go').onchange=e=>{const[x,y,a]=e.target.value.split(',').map(Number);flyTo(e.target.value?{x,y,d:Math.max(2200,Math.sqrt(a*1e4)*1.7/Math.min(1,W/H)),pol:.9}:whole(),1300)};
+    $('go').append(...base.filter(b=>b.kind==='hood').sort((a,b)=>a.name<b.name?-1:1).map(h=>{const o=document.createElement('option');o.textContent=o.value=h.name;return o}));
+    $('go').onchange=e=>{touched=true;const h=hoods.find(h=>h.name===e.target.value)||null;setHood(h);flyHood(h)};
     try{R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('wait').textContent='This browser can’t draw 3D graphics. The timeline and the table in About this map still work.';setYear(Y1,0);if(location.hash)openLink(0);$('share').hidden=true;return}
     R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(W,H,false);
     around(near);basemap(base,streets,blds);lanes();theme();makeLabels(base,near.towns);Object.assign(cam,inner());setYear(Y1,0);place();first=viewLink();if(location.hash)openLink(0);
     $('wait').remove();$('go').selectedIndex=-1;
-    const o=document.createElement('option');o.textContent='Go to…';o.disabled=o.hidden=true;$('go').prepend(o);$('go').selectedIndex=0;
+    const o=document.createElement('option');o.textContent='Go to…';o.disabled=o.hidden=true;$('go').prepend(o);pickGo();
     canvas.addEventListener('webglcontextrestored',()=>{dirty=true});requestAnimationFrame(frame)
   }catch(e){console.error(e);if($('wait'))$('wait').textContent='The map data didn’t load. Check your connection and reload the page.'}}
 boot();

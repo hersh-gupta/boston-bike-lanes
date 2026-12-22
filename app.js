@@ -189,6 +189,7 @@ function hoodList(){const ul=$('list');if(!hoods.length)return;
   for(const li of ul.children){const o=li.h.stats[year],b=li.firstChild;b.setAttribute('aria-pressed',hood===li.h);b.setAttribute('aria-label',li.h.name+': '+LANES.map(k=>f1(o[k])+' miles '+CLS[k].n.toLowerCase()).join(', '));
     b.children[1].innerHTML=[3,4,2,1].filter(k=>o[k]/rowMax>.004).map(k=>`<i style="width:${o[k]/rowMax*100}%;background:var(${CLS[k].v})"></i>`).join('');b.children[2].textContent=f1(o[3])}}
 function showRow(){const ul=$('list'),li=[...ul.children].find(l=>l.h===hood);if(!li)return;const a=li.offsetTop-ul.offsetTop,z=a+li.offsetHeight;if(a<ul.scrollTop)ul.scrollTop=a-4;else if(z>ul.scrollTop+ul.clientHeight)ul.scrollTop=z-ul.clientHeight+4}
+new ResizeObserver(showRow).observe($('list'));
 // choosing a neighborhood: its own totals and chart, everything outside it dimmed
 let veil=null;
 function setHood(h,ms=450){hood=h;S=h?h.stats:CITY;chart();const b=$('scope');b.hidden=!h;if(h){b.firstChild.textContent=h.name;b.setAttribute('aria-label','Show the whole city again instead of '+h.name)}

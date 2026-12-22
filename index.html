@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Boston bike lane map, 2007–2026</title>
+<meta name="description" content="Interactive 3D map of Boston's bike lanes from 2007 to 2026, showing which are protected, flexpost-only or painted.">
+<meta property="og:title" content="Boston bike lane map, 2007–2026"><meta property="og:type" content="website"><meta property="og:description" content="Which Boston bike lanes are protected, flexpost-only or painted, year by year, in 3D.">
+<meta name="claude:search" content="Interactive 3D map of Boston's bike network from 2007 to 2026. Drag, pinch and tilt the city, scrub or play the years, and compare protected, flexpost-only and painted lanes by height and color, with off-street paths as dashed purple lines. Tap a street for its history. Has a light and dark switch. Also a bike infrastructure timeline or cycling map.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e6d2c'/%3E%3Cpath d='M9 26V9M16 26V15M23 26v-5' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{const t=localStorage.getItem('bike-map-theme');if(t==='dark'||t==='light')document.documentElement.dataset.mode=t}catch(e){}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f2123);--ink:light-dark(#17201c,#f1f3f1);--mute:light-dark(#56605b,#b0b8b3);--line:light-dark(#d9dcd9,#3c4043);--band:light-dark(#0e6d2c,#17482a);
+--land:light-dark(#ffffff,#2f3335);--near:light-dark(#f3f3ef,#25282a);--out:light-dark(#e8e9e5,#1f2123);--water:light-dark(#d2dee3,#1b2a32);--st:light-dark(#d3d6d2,#43484b);--bld:light-dark(#e3e3de,#4a4f52);
+--c3:light-dark(#0e6d2c,#257c3a);--c4:light-dark(#76b400,#76b118);--c2:light-dark(#2db8cc,#17b2b9);--c1:light-dark(#2171cc,#3664be);--cp:light-dark(#741ba2,#b47cef);--c0:light-dark(#9a9f9c,#7d8380)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light!important}:root[data-mode=dark]{color-scheme:dark!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:4px 6px 4px 16px;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
+#mode{width:44px;height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:8px}#mode:focus-visible{outline-color:#fff}#mode svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1{padding-top:3px;font-size:clamp(18px,5.3vw,28px);line-height:1.08;font-weight:800;margin:0;text-wrap:balance}
+header p{display:none;margin:10px 0 0}
+#stage{position:relative;overflow:hidden;background:var(--out)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land),0 0 5px var(--land)}
+#labels .town{color:var(--mute);text-shadow:0 0 3px var(--near),0 0 3px var(--near),0 0 5px var(--near)}#labels .street{font-weight:400}#labels .path{font-weight:600;color:light-dark(#5f1588,#d3b0f7)}#labels .water{font-weight:400;font-style:italic;text-shadow:none;color:light-dark(#2f6379,#9cc6d8)}
+#tools{position:absolute;right:12px;top:12px;display:grid;gap:8px}
+#tools button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:800;font-size:15px;display:grid;place-items:center;padding:0}
+#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#go{position:absolute;left:12px;top:12px;height:44px;max-width:calc(100% - 84px);border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+#pin{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:4px solid var(--ink);border-radius:50%;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+#tip{position:absolute;left:0;top:0;background:var(--ink);color:var(--bg);font-size:14px;padding:6px 9px;border-radius:6px;pointer-events:none;white-space:nowrap}
+#card{position:absolute;left:12px;right:12px;bottom:12px;max-width:380px;max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 52px 14px 16px;box-shadow:0 6px 24px #0003}
+#card h2{font-size:19px;line-height:1.15;margin:0 0 2px}#card p{margin:0;color:var(--mute);font-size:15px}
+#card ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:15px}
+#card li{display:grid;grid-template-columns:82px 12px 1fr;gap:8px;align-items:center}
+#card li i{width:12px;height:12px;border-radius:3px}
+#card button,dialog .x{position:absolute;right:4px;top:4px;width:44px;height:44px;border:0;background:none;font-size:24px;line-height:1}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:var(--out)}
+[hidden]{display:none!important}
+#panel{padding:10px 16px max(12px,env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+#now{display:flex;align-items:center;gap:12px}
+#play{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+#play svg{width:22px;height:22px;fill:currentColor}
+#year{font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;padding-top:4px}
+#note{flex:1;margin:0;font-size:14px;line-height:1.3;height:5.2em;display:grid;align-content:center;color:var(--mute)}
+#note button{justify-self:start;text-align:left;border:0;background:none;padding:0;text-decoration:underline;color:var(--ink);font-weight:600;font-size:14px}
+#time{position:relative;margin-top:6px;height:72px;--w:16px}
+#bars{position:absolute;inset:0 0 18px;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));align-items:end}
+#bars div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;padding:0 1px;opacity:.38}
+#bars div.on{opacity:1}#bars div.at{box-shadow:0 2px 0 var(--ink)}
+#bars i{display:block}#bars i:first-child{border-radius:3px 3px 0 0}
+#ticks{position:absolute;inset:auto 0 0;height:16px;font-size:13px;line-height:18px;color:var(--mute)}
+#ticks span{position:absolute;transform:translateX(-50%)}#ticks span:first-child{transform:none;left:0!important}#ticks span:last-child{transform:none;left:auto!important;right:0}
+#slide{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#slide::-webkit-slider-thumb{width:var(--w);height:72px}#slide::-moz-range-thumb{width:var(--w);height:72px;border:0}
+#time:has(:focus-visible){outline:3px solid var(--c2);outline-offset:3px;border-radius:4px}
+#key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+#key button{display:grid;align-content:center;gap:1px;height:50px;padding:3px 7px 0;border:1px solid var(--line);border-radius:8px;background:none;font-size:13px;line-height:1.2;text-align:left;white-space:nowrap}
+#key span{display:flex;align-items:center;gap:4px}#key b{font-size:17px;line-height:1.1;font-variant-numeric:tabular-nums}
+#key i{width:14px;border-radius:2px;margin-right:2px}.k3{height:16px;background:var(--c3)}.k4{height:11px;background:var(--c4)}.k2{height:8px;background:var(--c2)}.k1{height:5px;background:var(--c1)}#key .k-1{width:20px;height:4px;border-radius:0;background:repeating-linear-gradient(90deg,var(--cp) 0 5px,transparent 5px 7.5px)}.k0{height:2px;background:var(--c0)}
+#key button[aria-pressed=false]{color:var(--mute);border-style:dashed;text-decoration:line-through}#key button[aria-pressed=false] i{opacity:.3}
+dialog{width:min(680px,calc(100% - 24px));max-height:88%;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px 20px;overflow:auto}
+dialog::backdrop{background:#0009}dialog h2{font-size:26px;line-height:1.1;margin:0 40px 12px 0}dialog h3{font-size:18px;margin:20px 0 4px}dialog p{margin:0 0 10px;max-width:66ch}
+dialog a{color:inherit}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:400}th{font-weight:600}th:first-child,td:first-child{text-align:left}
+@media(max-height:700px) and (max-width:899px){#time{height:56px}#key button{height:44px}#panel{padding-top:6px}}
+@media(min-width:900px){body{grid-template:auto minmax(0,1fr)/400px minmax(0,1fr)}
+header{padding:24px 16px 22px 24px}h1{font-size:32px}header p{display:block;grid-column:1/3}#stage{grid-column:2;grid-row:1/3}
+#panel{border:0;border-right:1px solid var(--line);padding:22px 24px;overflow:auto}#now{flex-wrap:wrap}#year{font-size:56px}#note{flex:none;width:100%;font-size:16px}#note button{font-size:16px}
+#time{height:130px}#slide::-webkit-slider-thumb{height:130px}#slide::-moz-range-thumb{height:130px}#key{margin-top:18px}#key button{height:56px}}
+</style></head><body>
+<header><h1>Boston bike lanes, 2007–2026</h1><button id="mode"></button>
+<p>The taller the lane, the more it separates bikes from traffic. Select a street for its history.</p></header>
+<main id="stage">
+<canvas id="map" tabindex="0" role="application" aria-label="3D map of Boston's bike network. Arrow keys move, plus and minus zoom, Q and E rotate. The table in About this map lists the same figures."></canvas>
+<div id="labels" aria-hidden="true"></div><div id="pin" hidden></div><div id="tip" hidden></div>
+<select id="go" aria-label="Go to a neighborhood"><option value="">Whole city</option></select>
+<div id="tools"><button id="tilt" aria-label="Switch between 3D and flat view">2D</button><button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="north" aria-label="Turn north up"><svg id="needle" viewBox="0 0 24 24"><path d="M12 3l5 17-5-4-5 4z" fill="currentColor"/></svg></button><button id="help" aria-label="About this map"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7v.01"/><circle cx="12" cy="12" r="9.5"/></svg></button></div>
+<section id="card" aria-live="polite" hidden></section>
+<div id="wait" role="status">Loading the map…</div>
+</main>
+<section id="panel" aria-label="Timeline">
+<div id="now"><button id="play" aria-label="Play from 2007"></button><div id="year">2026</div><p id="note"></p></div>
+<div id="time"><div id="bars"></div><div id="ticks"></div><input id="slide" type="range" min="2007" max="2026" value="2026" step="1" aria-label="Year"></div>
+<div id="key"></div>
+</section>
+<dialog id="about" aria-labelledby="ah"><button class="x" aria-label="Close">×</button>
+<h2 id="ah">About this map</h2>
+<p>Each year shows the network at the end of that year, rebuilt from seven snapshots of the City of Boston's own bike network data, dated about 2016 to December 2026.</p>
+<h3>What the categories mean</h3>
+<p><b>Protected</b> means a curb, a row of parked cars or a raised lane separates bikes from traffic. <b>Flexposts</b> are lanes where plastic posts are the only separation. <b>One direction</b> means only one direction of travel is separated, by any of those. <b>Painted</b> covers plain, buffered and contraflow lanes, and lanes that share the curb with peak-hour buses.</p>
+<p><b>Off-street paths</b>, dashed in purple, are shared with people walking. <b>Shared streets</b> have markings, a bus and bike lane or traffic calming, but no bike lane.</p>
+<p>Green for separated lanes and blue for painted ones follows the city’s own <a href="https://experience.arcgis.com/experience/925eb7fd89c24c5f9c07bcc20ee9ea74/">Boston Bicycle Network Map</a>, which shows the 2024 network and counts flexposts as separated.</p>
+<p>Only Boston’s network is mapped. The towns around it are shown with water and main roads for orientation, and their bike lanes aren’t included.</p>
+<h3>Lanes that lost their posts</h3>
+<p>The city's latest data lists about <span id="lostmi">6</span> miles of formerly separated lane as paint only, nearly all because the flexposts are missing. It doesn't say when they went. The map shows the change in 2025, when <a href="https://mass.streetsblog.org/2025/03/05/boston-is-removing-protective-barriers-from-new-bikeways">removals were reported</a> on several streets, so treat that year as approximate.</p>
+<h3>Where to be careful</h3>
+<p>The 2026 layer is a draft. The city dates a lane by its latest change, so older snapshots were used to recover what was there before. Upgrades made before about 2016 can still be missing their earlier stage. Most off-street paths have no date and appear from the start. The type of barrier is recorded only for 2026, so earlier years assume a lane had the same barrier then. Some lanes with a curb today may have started with flexposts. About 1.6 miles of lane appear in an older snapshot but not in the latest one, and aren’t drawn. Miles are measured along the map's lines, so a divided road drawn as two lines counts twice. The height of the lanes is for emphasis; buildings over 60 feet are at true height.</p>
+<h3>Miles by year</h3><div style="overflow-x:auto"><table id="tab"><thead><tr><th>Year</th><th>Protected</th><th>Flexposts</th><th>One direction</th><th>Painted</th></tr></thead><tbody></tbody></table></div>
+<h3>Sources</h3>
+<p>City of Boston: <a href="https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/DRAFT_Bike_Network_with_Separation_Material_2026/FeatureServer">draft 2026 network</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-2024">2024</a>, <a href="https://data.boston.gov/dataset/boston-bicycle-network-2023">2023</a>, <a href="https://data.boston.gov/dataset/existing-bike-network-20221">2022</a>, 2021 and <a href="https://gis.boston.gov/arcgis/rest/services/CityServices/BikeNetwork/MapServer">about 2016</a>; street segments and water. Boston Planning Department: building footprints and heights. Surrounding area: MassDOT roads and town boundaries, and MassGIS ponds and rivers. For information only, not for route planning.</p>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="app.js"></script>
+</body></html>

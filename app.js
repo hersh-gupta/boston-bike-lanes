@@ -122,28 +122,43 @@ function card(hit){sel=hit;$('pin').hidden=$('card').hidden=!hit;dirty=true;if(!
   place();const y=project(...hit.at,0)[1],lim=H-$('card').offsetHeight-60;if(y>lim&&W<900){const a=ground(W/2,y),b=ground(W/2,Math.max(90,lim));if(a&&b)flyTo({x:cam.x+a[0]-b[0],y:cam.y+a[1]-b[1]},450)}}
 
 // ---------- gestures ----------
-const pts=new Map();let g1=null,two=null,moved=0,hist=[];
+const pts=new Map();let g1=null,two=null,moved=0,hist=[],multi=false,settle=0,spare=null;
 const at=e=>{const r=canvas.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 const pin=(g,x,y)=>{const n=g&&ground(x,y);if(n){cam.x+=g[0]-n[0];cam.y+=g[1]-n[1]}};
 const pair=()=>{const[a,b]=[...pts.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,a:Math.atan2(b[1]-a[1],b[0]-a[0]),ya:a[1],yb:b[1]}};
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));fly=vel=null;$('tip').hidden=true;if(pts.size===1){moved=0;g1=ground(...at(e));hist=[]}else if(pts.size===2){const s=pair();two={s,l:s,cam:{...cam},mode:'',rot:0,g:ground(s.x,s.y)};moved=99}canvas.classList.add('drag')});
+// two-finger gestures are measured from here; called again whenever the gesture changes, so the map never jumps
+const base2=mode=>{const s=pair();two={s,cam:{...cam},mode,rot:0,g:ground(s.x,s.y)}};
+const down=e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,at(e));fly=vel=null;$('tip').hidden=true;
+  if(spare&&spare.pointerId!==e.pointerId){const o=spare;spare=null;try{canvas.setPointerCapture(o.pointerId);pts.set(o.pointerId,at(o))}catch(x){}}
+  if(pts.size===1){moved=0;multi=false;g1=ground(...at(e));hist=[]}else if(pts.size===2){multi=true;base2('')}canvas.classList.add('drag')};
+canvas.addEventListener('pointerdown',down);
+// a pinch still counts when one of its fingers lands on a map button
+stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||e.target===canvas||e.target.closest('#card'))return;if(pts.size)down(e);else spare=e},true);
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{if(spare&&spare.pointerId===e.pointerId)spare=null},true);
+// Safari on iPhone can zoom the whole page instead of the map
+document.addEventListener('gesturestart',e=>e.preventDefault());canvas.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 canvas.addEventListener('pointermove',e=>{const p=at(e),o=pts.get(e.pointerId);
   if(!o){if(e.pointerType==='mouse'&&net.length)hover(p);return}
   pts.set(e.pointerId,p);
-  if(pts.size===1){moved+=Math.hypot(p[0]-o[0],p[1]-o[1]);if(moved<6&&e.pointerType!=='mouse')return;
+  if(pts.size===1){moved+=Math.hypot(p[0]-o[0],p[1]-o[1]);if(e.pointerType!=='mouse'&&moved<(multi?8:6))return;
     if(e.buttons===2||e.shiftKey||e.ctrlKey){cam.az-=(p[0]-o[0])*.006;cam.pol-=(p[1]-o[1])*.005}
     else{if(!g1)g1=ground(...p);const b=[cam.x,cam.y];pin(g1,...p);const step=Math.hypot(cam.x-b[0],cam.y-b[1]);if(step>cam.d*.6){cam.x=b[0];cam.y=b[1];g1=ground(...p)}hist.push([e.timeStamp,cam.x,cam.y]);if(hist.length>6)hist.shift()}
-  }else if(pts.size===2&&two){const n=pair(),s=two.s;
-    if(!two.mode){const da=n.ya-s.ya,db=n.yb-s.yb,flat=Math.abs(Math.sin(s.a))<.6;if(Math.abs(n.d-s.d)>14||Math.abs(Math.sin(n.a-s.a))>.14)two.mode='pinch';else if(flat&&da*db>0&&Math.min(Math.abs(da),Math.abs(db))>9)two.mode='tilt';else if(Math.hypot(n.x-s.x,n.y-s.y)>24)two.mode='pinch'}
+  }else if(two){const n=pair();let s=two.s;
+    const da=n.ya-s.ya,db=n.yb-s.yb,spread=Math.abs(n.d-s.d),both=da*db>0?Math.min(Math.abs(da),Math.abs(db)):0;
+    if(!two.mode){if(spread>5&&spread>both*.6){two.mode='pinch';s.d+=Math.sign(n.d-s.d)*5;if(Math.hypot(n.x-s.x,n.y-s.y)>10)two.g=ground(n.x,n.y)}else if(Math.abs(Math.sin(n.a-s.a))>.14)base2('pinch');
+      else if(both>14&&Math.abs(Math.sin(s.a))<.6&&Math.abs(n.x-s.x)<both*.7)base2('tilt');else if(Math.hypot(n.x-s.x,n.y-s.y)>24)base2('pinch')}
+    else if(two.mode==='tilt'&&spread>22&&spread>both*.35)base2('pinch');
+    s=two.s;
     if(two.mode==='tilt')cam.pol=two.cam.pol-(n.y-s.y)*.006;
-    if(two.mode==='pinch'){let r=Math.atan2(Math.sin(n.a-s.a),Math.cos(n.a-s.a));if(!two.rot&&Math.abs(r)>.2)two.rot=Math.sign(r)*.2;r=two.rot?r-two.rot:0;cam.d=two.cam.d*s.d/n.d;cam.az=two.cam.az-r;clampCam();pin(two.g,n.x,n.y)}}
+    if(two.mode==='pinch'){let r=Math.atan2(Math.sin(n.a-s.a),Math.cos(n.a-s.a));if(!two.rot&&Math.abs(r)>.2)two.rot=Math.sign(r)*.2;r=two.rot?r-two.rot:0;const k=Math.max(24,s.d)/Math.max(24,n.d);cam.d=two.cam.d*k;cam.az=two.cam.az-r;clampCam();two.cam.d=cam.d/k;pin(two.g,n.x,n.y)}}
   clampCam();dirty=true});
 const up=e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);pts.delete(e.pointerId);
-  if(pts.size===1){g1=ground(...[...pts.values()][0]);hist=[];two=null;return}
-  canvas.classList.remove('drag');two=null;if(e.type==='pointercancel')return;
-  if(moved<6){card(pick(...p,e.pointerType==='mouse'?10:22));return}
+  if(pts.size>1){base2(two?two.mode:'');return}
+  if(pts.size===1){g1=null;moved=0;hist=[];two=null;settle=e.timeStamp;return}
+  canvas.classList.remove('drag');two=null;if(e.type!=='pointerup'||(multi&&e.timeStamp-settle<250))return;
+  if(moved<6){if(multi)return;card(pick(...p,e.pointerType==='mouse'?10:22));return}
   const a=hist[0],b=hist[hist.length-1];if(a&&b&&b[0]>a[0]&&e.timeStamp-b[0]<60&&!calm.matches)vel=[(b[1]-a[1])/(b[0]-a[0]),(b[2]-a[2])/(b[0]-a[0])]};
-canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerleave',()=>{$('tip').hidden=true});
 function hover(p){const h=pick(...p,8),t=$('tip');canvas.classList.toggle('hit',!!h);t.hidden=!h;if(h){t.textContent=(h.p.name||'Unnamed')+': '+CLS[stateAt(h.p,year)].n.toLowerCase();const w=t.offsetWidth;t.style.transform=`translate(${Math.min(W-w-8,Math.max(8,p[0]+12))}px,${Math.max(8,p[1]-40)}px)`}}
 canvas.addEventListener('wheel',e=>{e.preventDefault();fly=vel=null;const p=at(e),g=ground(...p);cam.d*=Math.exp(Math.max(-90,Math.min(90,e.deltaY*(e.deltaMode?30:1)))*(e.ctrlKey?.01:.0022));clampCam();pin(g,...p);clampCam();dirty=true},{passive:false});

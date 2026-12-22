@@ -26,10 +26,6 @@ Then open http://localhost:8000.
 
 The live site is on Netlify, which redeploys when `main` changes. It needs no build command, and the publish directory is the repo root.
 
-### GitHub Pages
-
-Push this folder to a repository. Under **Settings → Pages**, choose **Deploy from a branch**, then your main branch and **/ (root)**. All paths are relative, so it works at `username.github.io/repo-name/`.
-
 ## Files
 
 | Path | What it is |

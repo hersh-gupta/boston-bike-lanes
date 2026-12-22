@@ -181,12 +181,20 @@ function chart(){const mx=Math.max(.01,...Object.values(S).map(o=>LANES.reduce((
   $('bars').innerHTML=Object.keys(S).map(y=>`<div data-y="${y}">${[1,2,4,3].filter(k=>S[y][k]/mx>.004).map(k=>`<i style="height:${S[y][k]/mx*100}%;background:var(${CLS[k].v})"></i>`).join('')}</div>`).join('');
   $('yrs').textContent='Miles by year'+(hood?' in '+hood.name:'');$('tab').tBodies[0].innerHTML=Object.keys(S).reverse().map(y=>`<tr><td>${y}</td>${LANES.map(k=>`<td>${f1(S[y][k])}</td>`).join('')}</tr>`).join('')}
 function hoodTable(){$('hy').textContent=year;$('htab').tBodies[0].innerHTML=hoods.map(h=>[h,h.stats[year]]).sort((a,b)=>b[1][3]-a[1][3]||b[1][4]-a[1][4]||b[1][1]-a[1][1]).map(([h,o])=>`<tr><td><button data-h="${esc(h.name)}">${esc(h.name)}</button></td>${LANES.map(k=>`<td>${f1(o[k])}</td>`).join('')}</tr>`).join('')}
+// the desktop list: rows keep one order, so nothing jumps while the years play
+let rowMax=1;
+function hoodList(){const ul=$('list');if(!hoods.length)return;
+  if(!ul.children.length){rowMax=Math.max(...hoods.map(h=>LANES.reduce((a,k)=>a+h.stats[Y1][k],0)));
+    ul.append(...hoods.map(h=>[h,h.stats[Y1]]).sort((a,b)=>b[1][3]-a[1][3]||b[1][1]-a[1][1]).map(([h])=>{const li=document.createElement('li'),b=document.createElement('button');b.innerHTML=`<em style="font-style:normal">${esc(h.name)}</em><span></span><b></b>`;b.onclick=()=>{const t=hood===h?null:h;touched=true;setHood(t);pickGo();flyHood(t)};li.append(b);li.h=h;return li}))}
+  for(const li of ul.children){const o=li.h.stats[year],b=li.firstChild;b.setAttribute('aria-pressed',hood===li.h);b.setAttribute('aria-label',li.h.name+': '+LANES.map(k=>f1(o[k])+' miles '+CLS[k].n.toLowerCase()).join(', '));
+    b.children[1].innerHTML=[3,4,2,1].filter(k=>o[k]/rowMax>.004).map(k=>`<i style="width:${o[k]/rowMax*100}%;background:var(${CLS[k].v})"></i>`).join('');b.children[2].textContent=f1(o[3])}}
+function showRow(){const ul=$('list'),li=[...ul.children].find(l=>l.h===hood);if(!li)return;const a=li.offsetTop-ul.offsetTop,z=a+li.offsetHeight;if(a<ul.scrollTop)ul.scrollTop=a-4;else if(z>ul.scrollTop+ul.clientHeight)ul.scrollTop=z-ul.clientHeight+4}
 // choosing a neighborhood: its own totals and chart, everything outside it dimmed
 let veil=null;
 function setHood(h,ms=450){hood=h;S=h?h.stats:CITY;chart();const b=$('scope');b.hidden=!h;if(h){b.firstChild.textContent=h.name;b.setAttribute('aria-label','Show the whole city again instead of '+h.name)}
   if(veil){scene.remove(veil);veil.geometry.dispose();veil=null}
   if(h&&R){const B=3e4;flatMesh([{rings:[[-B,-B,B,-B,B,B,-B,B],...h.rings.map(d=>un(d).flat())]}],mats.veil||mat('veil',{transparent:true,opacity:.62,depthWrite:false}),4.5);veil=scene.children[scene.children.length-1];mats.veil.color.setRGB(...cols['--out'])}
-  setYear(year,ms)}
+  setYear(year,ms);showRow()}
 const flyHood=(h,ms=1300)=>{const f=h&&base.find(b=>b.kind==='hood'&&b.name===h.name);flyTo(h?{x:f.xy[0],y:f.xy[1],d:Math.max(2200,Math.sqrt(f.area*1e4)*1.7/Math.min(1,W/H)),pol:.9}:whole(),ms)};
 const pickGo=()=>{$('go').selectedIndex=hood?[...$('go').options].findIndex(o=>o.value===hood.name):0};
 $('scope').onclick=()=>{setHood(null);pickGo();$('go').focus({preventScroll:true})};
@@ -197,7 +205,7 @@ function note(){const s=S[year],q=S[year-1],el=$('note');let t=(hood?'':NOTE[yea
   else if(q){const a=[3,4,1].map(k=>[f1(s[k])-f1(q[k]),CLS[k].n.toLowerCase()]).filter(([x])=>Math.abs(x)>=.05).map(([x,n],i)=>(x>0?'+':'−')+f1(Math.abs(x))+(i?' ':' mi ')+n).join(', ');t=(a?a+' since '+(year-1)+'. ':'')+t+' '}
   if(!t.trim())t='No change since '+(year-1)+'.';el.textContent=t;if(year>=2025&&gone>0){const b=document.createElement('button');b.textContent=focus?'Show all lanes':'Show them on the map';if(year===2026&&!focus)b.textContent='Show missing posts';b.onclick=()=>{focus=!focus;if(focus){on[1]=1;keys()}note();restyle()};el.append(b)}}
 function setYear(y,ms){year=y;if(y<2025)focus=false;$('year').textContent=y;$('slide').value=y;$('slide').setAttribute('aria-valuetext',`${hood?hood.name+', ':''}${y}: ${LANES.map(k=>f1(S[y][k])+' miles '+CLS[k].n.toLowerCase()).join(', ')}`);
-  for(const k of ORDER)$('mi'+k).textContent=f1(S[y][k]);for(const d of $('bars').children){d.className=(+d.dataset.y<=y?'on':'')+(+d.dataset.y===y?' at':'')}note();if($('about').open)hoodTable();restyle(ms)}
+  for(const k of ORDER)$('mi'+k).textContent=f1(S[y][k]);for(const d of $('bars').children){d.className=(+d.dataset.y<=y?'on':'')+(+d.dataset.y===y?' at':'')}note();hoodList();if($('about').open)hoodTable();restyle(ms)}
 function stop(){clearInterval(playing);playing=0;$('play').innerHTML=ICON.play;$('play').ariaLabel='Play the years'}
 $('play').onclick=()=>{if(playing)return stop();if(year===Y1)setYear(Y0);$('play').innerHTML=ICON.stop;$('play').ariaLabel='Pause';playing=setInterval(()=>{if(year<Y1)setYear(year+1);if(year>=Y1)stop()},950)};
 $('slide').addEventListener('input',e=>{stop();setYear(+e.target.value,380)});

@@ -64,3 +64,9 @@ Rows in `events` (`data/network.json`) are `[year, class, flag]`:
 Green for separated and blue for painted follows the city's own [Boston Bicycle Network Map](https://experience.arcgis.com/experience/925eb7fd89c24c5f9c07bcc20ee9ea74/).
 
 City of Boston bike network layers: [2026 draft](https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/DRAFT_Bike_Network_with_Separation_Material_2026/FeatureServer), [2024](https://data.boston.gov/dataset/existing-bike-network-2024), [2023](https://data.boston.gov/dataset/boston-bicycle-network-2023), [2022](https://data.boston.gov/dataset/existing-bike-network-20221), 2021 and [about 2016](https://gis.boston.gov/arcgis/rest/services/CityServices/BikeNetwork/MapServer). Streets and water: City of Boston. Buildings: Boston Planning Department. Surrounding area: MassDOT roads and town boundaries, MassGIS ponds and rivers.
+
+## License
+
+The code is under the [MIT License](LICENSE). The map data comes from the agencies listed under Sources and keeps their terms.
+
+If you publish a copy, change the site address in the `og:` and `canonical` tags at the top of `index.html`, so shared links show your page and cover image (`docs/cover.png`).

@@ -12,7 +12,7 @@ An interactive 3D map of Boston's bike network, year by year. The taller a lane 
 - **Painted**: plain, buffered and contraflow lanes
 - **Off-street paths** (dashed) and **shared streets** for context
 
-Drag, pinch and tilt the map, play or scrub the years, filter by category, and select a street for its history. It works on phones and has light and dark modes.
+Drag, pinch and tilt the map, play or scrub the years, filter by category, and select a street for its history. The web address keeps up with the year, view and selected street, so any view can be shared as a link. It works on phones and has light and dark modes.
 
 ## Run it locally
 

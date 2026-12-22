@@ -89,7 +89,7 @@ function makeLabels(base,towns){const add=(n,x,y,c,pr)=>labs.push({n,x,y,c,pr});
   for(const p of net)if(p.name&&p.m>140&&p.events.some(e=>e[1]>0)){const m=p.pts[p.pts.length>>1],a=p.pts[(p.pts.length>>1)-1]||m;labs.push({n:p.name,x:(m[0]+a[0])/2,y:(m[1]+a[1])/2,c:'street',pr:p.m/1e4,p})}
   for(const p of net)if(p.name&&p.m>250&&p.events[p.events.length-1][1]===-1){const m=p.pts[p.pts.length>>1];labs.push({n:p.name,x:m[0],y:m[1],c:'path',pr:p.m/1e4,p})}
   labs.sort((a,b)=>b.pr-a.pr)}
-function drawLabels(){const used=[],names=new Set(),near=cam.d<7500,gw=$('go').offsetWidth+18;
+function drawLabels(){const used=[],names=new Set(),near=cam.d<7500,gw=$('go').offsetWidth+70;
   for(const l of labs){const k=l.p&&stateAt(l.p,year);let show=l.c==='street'?near&&!names.has(l.n)&&k>0&&on[k]:l.c==='path'?cam.d<11000&&!names.has(l.n)&&k===-1&&on[-1]:true,x,y;
     if(show){let z;[x,y,z]=project(l.x,l.y,0);const w=l.n.length*7.2+14;x-=w/2;y-=l.p?-10:7;show=z<1&&x>4&&x+w<W-4&&y>4&&y<H-14&&!(y<62&&(x<gw||x+w>W-62))&&!(x+w>W-62&&y<330);
       if(show&&used.some(u=>x<u[0]+u[2]&&u[0]<x+w&&Math.abs(y-u[1])<19))show=false;if(show){used.push([x,y,w]);names.add(l.n)}}
@@ -101,7 +101,8 @@ function frame(t){requestAnimationFrame(frame);if(!R)return;
   if(fly){const k=Math.min(1,Math.max(0,(t-fly.t)/fly.ms)),e=k<.5?4*k*k*k:1-((2-2*k)**3)/2;for(const i in fly.b)cam[i]=i==='d'?fly.a.d*(fly.b.d/fly.a.d)**e:fly.a[i]+(fly.b[i]-fly.a[i])*e;if(k===1)fly=null;dirty=true}
   if(vel){cam.x+=vel[0]*16;cam.y+=vel[1]*16;vel[0]*=.92;vel[1]*=.92;if(Math.hypot(...vel)*16<mpp()*.3)vel=null;dirty=true}
   if(morph){const k=Math.min(1,Math.max(0,(t-morph.t)/morph.ms));U.uT.value=1-(1-k)**3;if(k===1)morph=null;dirty=true}
-  if(!dirty)return;dirty=false;place();
+  if(saveAt&&t>saveAt){saveAt=0;if(touched)saveLink()}
+  if(!dirty)return;dirty=false;saveAt=t+400;place();
   const m=mpp();U.uW.value=Math.max(3.5,m*1.9);U.uH.value=Math.max(9,m*11);U.uD.value=2**Math.round(Math.log2(Math.max(20,m*11)));
   scene.fog.near=cam.d*1.5;scene.fog.far=cam.d*4;if(mats.st0){const k=Math.min(1,Math.max(.25,1.35-cam.d/16000)),mix=(m,b,k)=>m.color.setRGB(...cols['--st'].map((x,i)=>x*k+cols[b][i]*(1-k)));mix(mats.st0,'--land',k);mix(mats.nr0,'--near',k*.6);mix(mats.nr1,'--near',.4+k*.4)}
   R.render(scene,camera);drawLabels();
@@ -191,6 +192,29 @@ $('key').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.d
 $('help').onclick=()=>$('about').showModal();
 $('about').onclick=e=>{if(e.target===$('about')||e.target.className==='x')$('about').close()};
 
+// ---------- links to a view: #year=2015&view=lat,lng,metres across,turn,tilt&street=name,lat,lng&hide=painted ----------
+const LON0=-71.075,LAT0=42.325,KX=Math.cos(LAT0*Math.PI/180)*111320*1.00085,KY=111074,SLUG={3:'protected',4:'flexposts',2:'one-direction',1:'painted','-1':'paths',0:'shared'},DEG=180/Math.PI;
+const geo=(x,y)=>(LAT0+y/KY).toFixed(5)+','+(LON0+x/KX).toFixed(5),across=()=>2*TAN*Math.min(1,W/H);
+let first=null,touched=false,saveAt=0;
+function viewLink(){const c=fly?{...cam,...fly.b}:cam,a=['year='+year,'view='+geo(c.x,c.y)+','+Math.round(c.d*across())+','+Math.round(Math.atan2(Math.sin(c.az),Math.cos(c.az))*DEG)+','+Math.round(c.pol*DEG)];
+  if(sel)a.push('street='+encodeURIComponent(sel.p.name||'').replace(/%20/g,'+')+','+geo(...sel.at));
+  const off=ORDER.filter(k=>!on[k]).map(k=>SLUG[k]);if(off.length)a.push('hide='+off.join());if(focus)a.push('show=missing-posts');return a.join('&')}
+function saveLink(){const v=viewLink();try{history.replaceState(null,'',v===first?location.pathname+location.search:'#'+v)}catch(e){}}
+function nearest(x,y,name){let best=null,bd=60;for(const p of net){const add=p.name===name?0:30;for(let i=1;i<p.pts.length;i++){const u=p.pts[i-1],w=p.pts[i],dx=w[0]-u[0],dy=w[1]-u[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-u[0])*dx+(y-u[1])*dy)/L)):0,X=u[0]+dx*t,Y=u[1]+dy*t,d=Math.hypot(x-X,y-Y)+add;if(d<bd){bd=d;best={p,at:[X,Y]}}}}return best}
+// everything in a link is checked, so a mistyped one falls back to the usual view
+function openLink(ms){const g=new URLSearchParams(location.hash.slice(1)),nums=(t,n)=>{const a=(t||'').split(',').slice(-n).map(v=>v.trim()===''?NaN:+v);return a.length===n&&a.every(Number.isFinite)?a:null},xy=(la,lo)=>[(lo-LON0)*KX,(la-LAT0)*KY];
+  const y=Number(g.get('year')),v=nums(g.get('view'),5),st=nums(g.get('street'),2),hide=(g.get('hide')||'').split(',');
+  for(const k of ORDER)on[k]=!hide.includes(SLUG[k]);if(!ORDER.some(k=>on[k]))for(const k of ORDER)on[k]=true;keys();
+  stop();const yr=Number.isInteger(y)&&y>=Y0&&y<=Y1?y:Y1;focus=yr>=2025&&g.get('show')==='missing-posts';setYear(yr,ms);
+  if(v&&R){const[x,yy]=xy(v[0],v[1]);fly=vel=null;Object.assign(cam,{x,y:yy,d:v[2]/across(),az:v[3]/DEG,pol:v[4]/DEG});clampCam()}
+  if(R)card(st?nearest(...xy(st[0],st[1]),(g.get('street')||'').split(',').slice(0,-2).join()):null);dirty=true}
+for(const t of['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=true},{capture:true,passive:true});
+addEventListener('hashchange',()=>{if(net.length&&location.hash)openLink(500)});
+let toastT=0;const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},2600)};
+$('share').onclick=async()=>{const own=window.top===window,url=(own?location.origin+location.pathname:document.querySelector('link[rel=canonical]').href)+'#'+viewLink();
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:document.title,url})}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){const i=document.createElement('textarea');i.value=url;document.body.append(i);i.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}i.remove();$('share').focus();if(ok)toast('Link copied');else prompt('Copy this link:',url)}};
+
 // ---------- theme, size, boot ----------
 function theme(){const pr=document.createElement('i');document.body.append(pr);for(const v of['--land','--near','--out','--water','--st','--bld','--c3','--c4','--c2','--c1','--c0','--cp']){pr.style.color=`var(${v})`;cols[v]=getComputedStyle(pr).color.match(/[\d.]+/g).slice(0,3).map(x=>x/255)}pr.remove();
   const C=v=>new THREE.Color(...cols[v]);scene.background=C('--out');scene.fog=new THREE.Fog(C('--out'),1,1e5);edge.value.copy(C('--out'));for(const[m,v]of[['near','--near'],['nwater','--water'],['nr2','--st'],['land','--land'],['water','--water'],['st0','--st'],['st1','--st'],['bld','--bld']])if(mats[m]){mats[m].color=C(v);mats[m].needsUpdate=true}restyle(0)}
@@ -209,9 +233,9 @@ async function boot(){
     stats();
     $('go').append(...base.filter(b=>b.kind==='hood').sort((a,b)=>a.name<b.name?-1:1).map(h=>{const o=document.createElement('option');o.textContent=h.name;o.value=h.xy+','+h.area;return o}));
     $('go').onchange=e=>{const[x,y,a]=e.target.value.split(',').map(Number);flyTo(e.target.value?{x,y,d:Math.max(2200,Math.sqrt(a*1e4)*1.7/Math.min(1,W/H)),pol:.9}:whole(),1300)};
-    try{R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('wait').textContent='This browser can’t draw 3D graphics. The timeline and the table in About this map still work.';setYear(Y1,0);return}
+    try{R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('wait').textContent='This browser can’t draw 3D graphics. The timeline and the table in About this map still work.';setYear(Y1,0);if(location.hash)openLink(0);$('share').hidden=true;return}
     R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(W,H,false);
-    around(near);basemap(base,streets,blds);lanes();theme();makeLabels(base,near.towns);Object.assign(cam,inner());setYear(Y1,0);
+    around(near);basemap(base,streets,blds);lanes();theme();makeLabels(base,near.towns);Object.assign(cam,inner());setYear(Y1,0);place();first=viewLink();if(location.hash)openLink(0);
     $('wait').remove();$('go').selectedIndex=-1;
     const o=document.createElement('option');o.textContent='Go to…';o.disabled=o.hidden=true;$('go').prepend(o);$('go').selectedIndex=0;
     canvas.addEventListener('webglcontextrestored',()=>{dirty=true});requestAnimationFrame(frame)

@@ -33,11 +33,14 @@ canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #labels span{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land),0 0 5px var(--land)}
 #labels .town{color:var(--mute);text-shadow:0 0 3px var(--near),0 0 3px var(--near),0 0 5px var(--near)}#labels .street{font-weight:400}#labels .path{font-weight:600;color:light-dark(#5f1588,#d3b0f7)}#labels .water{font-weight:400;font-style:italic;text-shadow:none;color:light-dark(#2f6379,#9cc6d8)}
-#tools button,#go{touch-action:none}
+#tools button,#go,#share{touch-action:none}
 #tools{position:absolute;right:12px;top:12px;display:grid;gap:8px}
 #tools button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:800;font-size:15px;display:grid;place-items:center;padding:0}
 #tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#go{position:absolute;left:12px;top:12px;height:44px;max-width:calc(100% - 84px);border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+#top{position:absolute;left:12px;top:12px;display:flex;gap:8px;max-width:calc(100% - 76px)}
+#share{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:grid;place-items:center;padding:0}#share svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#toast{position:absolute;left:50%;top:68px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;padding:9px 14px;border-radius:8px;white-space:nowrap;pointer-events:none}
+#go{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
 #pin{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:4px solid var(--ink);border-radius:50%;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
 #tip{position:absolute;left:0;top:0;background:var(--ink);color:var(--bg);font-size:14px;padding:6px 9px;border-radius:6px;pointer-events:none;white-space:nowrap}
 #card{position:absolute;left:12px;right:12px;bottom:12px;max-width:380px;max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 52px 14px 16px;box-shadow:0 6px 24px #0003}
@@ -84,7 +87,7 @@ header{position:relative;padding:24px 16px 22px 24px}#repo,#mode{position:absolu
 <main id="stage">
 <canvas id="map" tabindex="0" role="application" aria-label="3D map of Boston's bike network. Arrow keys move, plus and minus zoom, Q and E rotate. The table in About this map lists the same figures."></canvas>
 <div id="labels" aria-hidden="true"></div><div id="pin" hidden></div><div id="tip" hidden></div>
-<select id="go" aria-label="Go to a neighborhood"><option value="">Whole city</option></select>
+<div id="top"><select id="go" aria-label="Go to a neighborhood"><option value="">Whole city</option></select><button id="share" aria-label="Share a link to this view" title="Share a link to this view"><svg viewBox="0 0 24 24"><path d="M12 15V3M7.500 7L12 2.700 16.500 7M6 11H4.500v10h15V11H18"/></svg></button></div><div id="toast" role="status" hidden></div>
 <div id="tools"><button id="tilt" aria-label="Switch between 3D and flat view">2D</button><button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="north" aria-label="Turn north up"><svg id="needle" viewBox="0 0 24 24"><path d="M12 3l5 17-5-4-5 4z" fill="currentColor"/></svg></button><button id="help" aria-label="About this map"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7v.01"/><circle cx="12" cy="12" r="9.5"/></svg></button></div>
 <section id="card" aria-live="polite" hidden></section>
 <div id="wait" role="status">Loading the map…</div>
@@ -97,6 +100,7 @@ header{position:relative;padding:24px 16px 22px 24px}#repo,#mode{position:absolu
 <dialog id="about" aria-labelledby="ah"><button class="x" aria-label="Close">×</button>
 <h2 id="ah">About this map</h2>
 <p>Each year shows the network at the end of that year, rebuilt from seven snapshots of the City of Boston's own bike network data, dated about 2016 to December 2026.</p>
+<p>The share button makes a link to exactly what you see: the year, the view, the selected street and any categories you’ve switched off.</p>
 <h3>What the categories mean</h3>
 <p><b>Protected</b> means a curb, a row of parked cars or a raised lane separates bikes from traffic. <b>Flexposts</b> are lanes where plastic posts are the only separation. <b>One direction</b> means only one direction of travel is separated, by any of those. <b>Painted</b> covers plain, buffered and contraflow lanes, and lanes that share the curb with peak-hour buses.</p>
 <p><b>Off-street paths</b>, dashed in purple, are shared with people walking. <b>Shared streets</b> have markings, a bus and bike lane or traffic calming, but no bike lane.</p>

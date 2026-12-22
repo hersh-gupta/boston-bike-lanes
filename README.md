@@ -1,5 +1,7 @@
 # Boston bike lane map, 2007–2026
 
+**[Open the map](https://bostonbikenetwork.netlify.app/)**
+
 An interactive 3D map of Boston's bike network, year by year. The taller a lane stands, the more it separates bikes from traffic.
 
 ![The map in 2026](docs/preview.jpg)
@@ -20,7 +22,11 @@ There is no build step. Serve the folder over HTTP, because browsers block the d
 
 Then open http://localhost:8000.
 
-## Publish with GitHub Pages
+## Publish
+
+The live site is on Netlify, which redeploys when `main` changes. It needs no build command, and the publish directory is the repo root.
+
+### GitHub Pages
 
 Push this folder to a repository. Under **Settings → Pages**, choose **Deploy from a branch**, then your main branch and **/ (root)**. All paths are relative, so it works at `username.github.io/repo-name/`.
 

@@ -41,6 +41,17 @@ function around(a){const flat={depthWrite:false,depthTest:false},[x0,y0,x1,y1]=a
   fade(mat('near',flat));fade(mat('nwater',flat));flatMesh([{rings:[[x0,y0,x1,y0,x1,y1,x0,y1]]}],mats.nwater,.1);flatMesh(shapes(a.land),mats.near,.15);flatMesh(shapes(a.water),mats.nwater,.2);flatMesh(shapes(a.islands),mats.near,.3);
   for(const c of [0,1,2]){const p=[];for(const l of a.roads)if(l[0]===c){const q=un(l,1);for(let i=1;i<q.length;i++)p.push(...q[i-1],0,...q[i],0)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));const o=new THREE.LineSegments(g,mats['nr'+c]=fade(new THREE.LineBasicMaterial(flat)));o.renderOrder=.4+c*.1;o.frustumCulled=false;scene.add(o)}}
+// bike lanes of the towns next door: flat, thin and faded, so Boston stays the subject. MassDOT's data describes the end of 2025 only
+let beside=[],nearOn=true;
+function nearby(rows){for(const t of[-1,1,3]){const pos=[],off=[],al=[],idx=[];for(const row of rows)if(row[0]===t){const q=un(row,1),n=q.length,nor=[];for(let i=1;i<n;i++){const dx=q[i][0]-q[i-1][0],dy=q[i][1]-q[i-1][1],L=Math.hypot(dx,dy)||1;nor.push([-dy/L,dx/L,L])}
+    let run=0;for(let i=0;i<n;i++){const a=nor[Math.max(0,i-1)],b=nor[Math.min(n-2,i)];let v=[a[0]+b[0],a[1]+b[1]];const l=v[0]*v[0]+v[1]*v[1];v=l<.6?b:[v[0]*2/l,v[1]*2/l];if(i)run+=nor[i-1][2];
+      for(const k of[1,-1]){pos.push(q[i][0],q[i][1],0);off.push(v[0]*k,v[1]*k);al.push(run)}if(i){const k=pos.length/3-4;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}}
+    const g=new THREE.BufferGeometry(),F=(a,n)=>new THREE.Float32BufferAttribute(a,n);g.setAttribute('position',F(pos,3));g.setAttribute('aOff',F(off,2));g.setAttribute('aL',F(al,1));g.setIndex(idx);
+    const o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{uW:U.uW,uD:U.uD,uOut:edge,uC:{value:new THREE.Color()},uK:{value:t===3?.75:.5},uS:{value:t<0?1:0}},side:THREE.DoubleSide,depthTest:false,depthWrite:false,vertexShader:'attribute vec2 aOff;attribute float aL;uniform float uW,uK;varying float vL;varying vec2 vG;void main(){vL=aL;vG=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy+aOff*uW*uK,0.,1.);}',
+      fragmentShader:'uniform float uD,uS;uniform vec3 uC,uOut;varying float vL;varying vec2 vG;void main(){if(uS>.5&&fract(vL/uD)>.66)discard;gl_FragColor=vec4(mix(uC,uOut,smoothstep(13000.,18800.,distance(vG,vec2(0.,1000.)))),1.);}'}));
+    o.t=t;o.renderOrder=2.5+t*.1;o.frustumCulled=false;scene.add(o);beside.push(o)}}
+function showNearby(){const can=beside.length>0&&year>=2025&&!focus;for(const o of beside)o.visible=can&&nearOn&&!!on[o.t];$('near').hidden=!can;$('near').setAttribute('aria-pressed',nearOn)}
+$('near').onclick=()=>{nearOn=!nearOn;showNearby();dirty=true};
 function basemap(base,streets,blds){
   flatMesh(base.filter(b=>b.kind==='land'),mat('land',{depthWrite:false,depthTest:false}),1);
   flatMesh(base.filter(b=>b.kind==='water'),fade(mat('water',{depthWrite:false,depthTest:false})),2);
@@ -75,7 +86,7 @@ void main(){float h=mix(aHW.x,aHW.y,uT),w=mix(aHW.z,aHW.w,uT);vC=mix(c0,c1,uT)*a
   for(const p of net)p.s=[0,0,0,0,0]}
 let morph=null;
 const target=p=>{const k=stateAt(p,year);if(k===null||!on[k])return[0,0,...(p.s||[]).slice(2)];const c=CLS[k];let rgb=cols[c.v];if(hood&&!(hood.miles[p.i]>=Math.min(40,p.m*.1)))rgb=rgb.map((x,i)=>x*.3+cols['--out'][i]*.7);if(focus&&!lostAt(p,year))rgb=rgb.map((x,i)=>x*.14+cols['--land'][i]*.86);return[focus&&lostAt(p,year)?.45:c.h,focus&&lostAt(p,year)?1.5:c.w,...rgb]};
-function restyle(ms=650){if(!ribbon)return;const t=morph?U.uT.value:1;
+function restyle(ms=650){showNearby();if(!ribbon)return;const t=morph?U.uT.value:1;
   for(const p of net){const a=p.s,b=p.e||p.s,f=a.map((x,i)=>x+(b[i]-x)*t),e=target(p),dash=stateAt(p,year)===-1?1:0;if(f[1]<.02)for(let i=2;i<5;i++)f[i]=e[i];p.s=f;p.e=e;
     for(let v=p.v0;v<p.v1;v++){aHW.setXYZW(v,f[0],e[0],f[1],e[1]);aD.setX(v,dash);c0.setXYZ(v,f[2],f[3],f[4]);c1.setXYZ(v,e[2],e[3],e[4])}}
   aD.needsUpdate=aHW.needsUpdate=c0.needsUpdate=c1.needsUpdate=true;if(calm.matches)ms=0;U.uT.value=ms?0:1;morph=ms?{t:performance.now(),ms}:null;dirty=true}
@@ -221,14 +232,14 @@ const geo=(x,y)=>(LAT0+y/KY).toFixed(5)+','+(LON0+x/KX).toFixed(5),across=()=>2*
 let first=null,touched=false,saveAt=0;
 function viewLink(){const c=fly?{...cam,...fly.b}:cam,a=['year='+year,'view='+geo(c.x,c.y)+','+Math.round(c.d*across())+','+Math.round(Math.atan2(Math.sin(c.az),Math.cos(c.az))*DEG)+','+Math.round(c.pol*DEG)];
   if(hood)a.push('place='+slug(hood.name));if(sel)a.push('street='+encodeURIComponent(sel.p.name||'').replace(/%20/g,'+')+','+geo(...sel.at));
-  const off=ORDER.filter(k=>!on[k]).map(k=>SLUG[k]);if(off.length)a.push('hide='+off.join());if(focus)a.push('show=missing-posts');return a.join('&')}
+  const off=ORDER.filter(k=>!on[k]).map(k=>SLUG[k]);if(!nearOn)off.push('nearby');if(off.length)a.push('hide='+off.join());if(focus)a.push('show=missing-posts');return a.join('&')}
 const slug=n=>n.toLowerCase().replace(/ /g,'-');
 function saveLink(){const v=viewLink();try{history.replaceState(null,'',v===first?location.pathname+location.search:'#'+v)}catch(e){}}
 function nearest(x,y,name){let best=null,bd=60;for(const p of net){const add=p.name===name?0:30;for(let i=1;i<p.pts.length;i++){const u=p.pts[i-1],w=p.pts[i],dx=w[0]-u[0],dy=w[1]-u[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-u[0])*dx+(y-u[1])*dy)/L)):0,X=u[0]+dx*t,Y=u[1]+dy*t,d=Math.hypot(x-X,y-Y)+add;if(d<bd){bd=d;best={p,at:[X,Y]}}}}return best}
 // everything in a link is checked, so a mistyped one falls back to the usual view
 function openLink(ms){const g=new URLSearchParams(location.hash.slice(1)),nums=(t,n)=>{const a=(t||'').split(',').slice(-n).map(v=>v.trim()===''?NaN:+v);return a.length===n&&a.every(Number.isFinite)?a:null},xy=(la,lo)=>[(lo-LON0)*KX,(la-LAT0)*KY];
   const y=Number(g.get('year')),v=nums(g.get('view'),5),st=nums(g.get('street'),2),hide=(g.get('hide')||'').split(',');
-  for(const k of ORDER)on[k]=!hide.includes(SLUG[k]);if(!ORDER.some(k=>on[k]))for(const k of ORDER)on[k]=true;keys();
+  nearOn=!hide.includes('nearby');for(const k of ORDER)on[k]=!hide.includes(SLUG[k]);if(!ORDER.some(k=>on[k]))for(const k of ORDER)on[k]=true;keys();
   stop();const yr=Number.isInteger(y)&&y>=Y0&&y<=Y1?y:Y1;focus=yr>=2025&&g.get('show')==='missing-posts';year=yr;setHood(hoods.find(h=>slug(h.name)===g.get('place'))||null,ms);pickGo();
   if(hood&&!v&&R){flyHood(hood,1);if(fly){Object.assign(cam,fly.b);fly=null}}
   if(v&&R){const[x,yy]=xy(v[0],v[1]);fly=vel=null;Object.assign(cam,{x,y:yy,d:v[2]/across(),az:v[3]/DEG,pol:v[4]/DEG});clampCam()}
@@ -242,7 +253,7 @@ $('share').onclick=async()=>{const own=window.top===window,url=(own?location.ori
 
 // ---------- theme, size, boot ----------
 function theme(){const pr=document.createElement('i');document.body.append(pr);for(const v of['--land','--near','--out','--water','--st','--bld','--c3','--c4','--c2','--c1','--c0','--cp']){pr.style.color=`var(${v})`;cols[v]=getComputedStyle(pr).color.match(/[\d.]+/g).slice(0,3).map(x=>x/255)}pr.remove();
-  const C=v=>new THREE.Color(...cols[v]);scene.background=C('--out');scene.fog=new THREE.Fog(C('--out'),1,1e5);edge.value.copy(C('--out'));for(const[m,v]of[['near','--near'],['nwater','--water'],['nr2','--st'],['land','--land'],['water','--water'],['st0','--st'],['st1','--st'],['bld','--bld']])if(mats[m]){mats[m].color=C(v);mats[m].needsUpdate=true}if(mats.veil)mats.veil.color.setRGB(...cols['--out']);restyle(0)}
+  const C=v=>new THREE.Color(...cols[v]);scene.background=C('--out');scene.fog=new THREE.Fog(C('--out'),1,1e5);edge.value.copy(C('--out'));for(const[m,v]of[['near','--near'],['nwater','--water'],['nr2','--st'],['land','--land'],['water','--water'],['st0','--st'],['st1','--st'],['bld','--bld']])if(mats[m]){mats[m].color=C(v);mats[m].needsUpdate=true}if(mats.veil)mats.veil.color.setRGB(...cols['--out']);const nk=cols['--near'][0]>.5?.4:.5;for(const o of beside)o.material.uniforms.uC.value.setRGB(...cols[CLS[o.t].v].map((x,i)=>x*nk+cols['--near'][i]*(1-nk)));restyle(0)}
 const root=document.documentElement,sys=matchMedia('(prefers-color-scheme:dark)'),isDark=()=>{const c=getComputedStyle(root).colorScheme;return c==='dark'||(c!=='light'&&sys.matches)};
 // the visitor's choice lives in data-mode, so a page that embeds this one can keep setting data-theme without undoing it
 function modeLabel(){const d=isDark();$('mode').setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');$('mode').innerHTML=d?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>'}
@@ -253,7 +264,7 @@ const ro=new ResizeObserver(()=>{W=stage.clientWidth||1;H=stage.clientHeight||1;
 async function getAll(files){let got=0;return Promise.all(files.map(async f=>{const r=await fetch(f);if(!r.ok)throw new Error(f+' '+r.status);if(!r.body)return r.json();const rd=r.body.getReader(),ch=[];for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('wait').textContent='Loading the map… '+Math.round(got/1024)+' KB'}return JSON.parse(await new Blob(ch).text())}))}
 async function boot(){
   $('play').innerHTML=ICON.play;keys();ro.observe(stage);W=stage.clientWidth;H=stage.clientHeight;
-  try{const[n,bs,streets,blds,near,hd]=await getAll(['data/network.json','data/base.json','data/streets.json','data/buildings.json','data/around.json','data/hoods.json']);base=bs;
+  try{const[n,bs,streets,blds,near,hd,nb]=await getAll(['data/network.json','data/base.json','data/streets.json','data/buildings.json','data/around.json','data/hoods.json','data/nearby.json']);base=bs;
     net=n;for(const p of net){p.pts=[];for(let i=0;i<p.xy.length;i+=2)p.pts.push([p.xy[i],p.xy[i+1]]);const l=p.events.find(e=>e[2]===2);p.lost=l&&l[0]}
     net.forEach((p,i)=>{p.i=i});hoods=hd.hoods;hoods.forEach((h,j)=>{h.miles={};hd.shares.forEach((a,i)=>{for(let c=0;c<a.length;c+=2)if(a[c]===j)h.miles[i]=a[c+1]});h.stats=tally(h)});
     stats();
@@ -261,7 +272,7 @@ async function boot(){
     $('go').onchange=e=>{touched=true;const h=hoods.find(h=>h.name===e.target.value)||null;setHood(h);flyHood(h)};
     try{R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('wait').textContent='This browser can’t draw 3D graphics. The timeline and the table in About this map still work.';setYear(Y1,0);if(location.hash)openLink(0);$('share').hidden=true;return}
     R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setSize(W,H,false);
-    around(near);basemap(base,streets,blds);lanes();theme();makeLabels(base,near.towns);Object.assign(cam,inner());setYear(Y1,0);place();first=viewLink();if(location.hash)openLink(0);
+    around(near);nearby(nb);basemap(base,streets,blds);lanes();theme();makeLabels(base,near.towns);Object.assign(cam,inner());setYear(Y1,0);place();first=viewLink();if(location.hash)openLink(0);
     $('wait').remove();$('go').selectedIndex=-1;
     const o=document.createElement('option');o.textContent='Go to…';o.disabled=o.hidden=true;$('go').prepend(o);pickGo();
     canvas.addEventListener('webglcontextrestored',()=>{dirty=true});requestAnimationFrame(frame)

@@ -1,0 +1,24 @@
+// Fetches and packs the bike lanes and paths of the towns around Boston, from MassDOT's inventory for the end of 2025.
+// Usage: node nearby.mjs <data folder>. Run after pack.mjs. Rows are [type, x, y, dx, dy...]: 3 separated, 1 painted, -1 path.
+import fs from 'fs';import {P,load,lines} from './geo.mjs';
+const OUT=process.argv[2],BOX=[-71.33,42.15,-70.82,42.515],[X0,Y0]=P([BOX[0],BOX[1]]),[X1,Y1]=P([BOX[2],BOX[3]]),BOSTON=35,TYPE={1:1,2:3,5:-1,8:3};
+const U='https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/BikeInventoryYearEndFiles/FeatureServer/5/query';
+const post=async b=>{for(let i=0;;i++)try{const r=await (await fetch(U,{method:'POST',body:new URLSearchParams(b),signal:AbortSignal.timeout(60000)})).json();if(r.error)throw new Error(r.error.message);return r}catch(e){if(i===2)throw e}};
+if(!fs.existsSync('raw/nearby.json')){const ids=(await post({where:`Fac_Type IN (1,2,5,8) AND City<>${BOSTON}`,geometry:BOX.join(),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',returnIdsOnly:'true',f:'json'})).objectIds.sort((a,b)=>a-b),ch=[],out=[];
+  for(let i=0;i<ids.length;i+=800)ch.push(ids.slice(i,i+800));for(let i=0;i<ch.length;i+=6)out.push(...await Promise.all(ch.slice(i,i+6).map(c=>post({objectIds:c.join(),outFields:'Fac_Type,Local_Name,St_Name,City',outSR:'4326',geometryPrecision:'6',f:'geojson'}))));
+  const features=out.flatMap(r=>r.features);if(features.length!==ids.length)throw new Error(`expected ${ids.length}, got ${features.length}`);fs.writeFileSync('raw/nearby.json',JSON.stringify({features}))}
+const dp=(p,e)=>{if(p.length<3)return p;const k=new Uint8Array(p.length);k[0]=k[p.length-1]=1;const st=[[0,p.length-1]];while(st.length){const[a,b]=st.pop();let mx=0,mi=0;const dx=p[b][0]-p[a][0],dy=p[b][1]-p[a][1],L=Math.hypot(dx,dy);for(let i=a+1;i<b;i++){const d=L?Math.abs((p[i][0]-p[a][0])*dy-(p[i][1]-p[a][1])*dx)/L:Math.hypot(p[i][0]-p[a][0],p[i][1]-p[a][1]);if(d>mx){mx=d;mi=i}}if(mx>e){k[mi]=1;st.push([a,mi],[mi,b])}}return p.filter((_,i)=>k[i])};
+const delta=p=>{const r=p.map(a=>a.map(Math.round)),o=[...r[0]];for(let i=1;i<r.length;i++){const x=r[i][0]-r[i-1][0],y=r[i][1]-r[i-1][1];if(x||y)o.push(x,y)}return o};
+// Boston's own lanes win: anything within 20 m of them, such as a street on the city line or a shared bridge, is left out here
+const C=60,grid=new Map();for(const n of JSON.parse(fs.readFileSync(OUT+'/network.json')))for(let i=2;i<n.xy.length;i+=2){const a=[n.xy[i-2],n.xy[i-1]],b=[n.xy[i],n.xy[i+1]],s=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/30)||1;for(let k=0;k<=s;k++){const g=Math.floor((a[0]+(b[0]-a[0])*k/s)/C)+','+Math.floor((a[1]+(b[1]-a[1])*k/s)/C);(grid.get(g)||grid.set(g,new Set()).get(g)).add([a,b])}}
+const taken=p=>{const gx=Math.floor(p[0]/C),gy=Math.floor(p[1]/C);for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const[a,b]of grid.get((gx+i)+','+(gy+j))||[]){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0;if(Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)<20)return true}return false};
+const inBox=p=>p[0]>X0&&p[0]<X1&&p[1]>Y0&&p[1]<Y1,parts=new Map();let cut=0;
+for(const f of load('nearby'))for(const l of lines(f.geometry)){const q=[];l.map(P).forEach((p,i,a)=>{if(i){const u=a[i-1],s=Math.ceil(Math.hypot(p[0]-u[0],p[1]-u[1])/40);for(let k=1;k<s;k++)q.push([u[0]+(p[0]-u[0])*k/s,u[1]+(p[1]-u[1])*k/s])}q.push(p)});
+  const k=TYPE[f.properties.Fac_Type]+'|'+f.properties.City+'|'+(f.properties.Local_Name||f.properties.St_Name||'');let run=[];const flush=()=>{if(run.length>1)(parts.get(k)||parts.set(k,[]).get(k)).push(run);run=[]};
+  for(let i=1;i<q.length;i++){const m=[(q[i][0]+q[i-1][0])/2,(q[i][1]+q[i-1][1])/2],t=taken(m);if(t)cut+=Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]);if(t||!inBox(m)){flush();continue}if(!run.length)run.push(q[i-1]);run.push(q[i])}flush()}
+const key=p=>Math.round(p[0]/3)+','+Math.round(p[1]/3),out=[],mi={};
+for(const[k,ls]of parts){const ends=new Map(),live=new Set(ls),add=l=>{for(const e of[l[0],l[l.length-1]])(ends.get(key(e))||ends.set(key(e),new Set()).get(key(e))).add(l)},del=l=>{for(const e of[l[0],l[l.length-1]])ends.get(key(e))?.delete(l);live.delete(l)};ls.forEach(add);
+  for(let l of ls){if(!live.has(l))continue;del(l);for(let side=0;side<2;side++){for(;;){const e=key(l[l.length-1]),n=[...(ends.get(e)||[])][0];if(!n)break;del(n);l=l.concat((key(n[0])===e?n:[...n].reverse()).slice(1))}l=[...l].reverse()}
+    let L=0;for(let i=1;i<l.length;i++)L+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);if(L<40)continue;const t=+k.split('|')[0];mi[t]=(mi[t]||0)+L/1609.34;out.push([t,...delta(dp(l,5))])}}
+const s='[\n'+out.map(x=>JSON.stringify(x)).join(',\n')+'\n]\n';fs.writeFileSync(OUT+'/nearby.json',s);
+console.log('nearby.json',(s.length/1024).toFixed(0)+'KB rows',out.length,'miles separated/painted/path',[3,1,-1].map(t=>mi[t].toFixed(1)).join('/'),'left out beside Boston lanes',(cut/1609.34).toFixed(1));
